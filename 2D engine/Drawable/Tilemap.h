@@ -1,118 +1,191 @@
-#include <vector>
-#include <iostream>
-#include <unordered_map>
-#include "TextureAtlas.h"
-#include <glm/glm.hpp>
-#include "SpriteRenderer.h"
+#pragma once
 
-/*
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+
+#include <glm/glm.hpp>
+
+#include "Renderer/RenderQueue.h"
+#include "Renderer/Shader.h"
+#include "Renderer/Texture.h"
+#include "Renderer/View.h"
+#include "Sprite.h"
+#include "TextureAtlas.h"
+
 struct PairHash {
-	std::size_t operator()(const std::pair<int, int>& p) const {
-		// A simple, classic spatial hash combination that works perfectly with negative numbers
-		std::size_t h1 = std::hash<int>{}(p.first);
-		std::size_t h2 = std::hash<int>{}(p.second);
-		return h1 ^ (h2 + 0x9e3779b9 + (h1 << 6) + (h1 >> 2));
-	}
+  std::size_t operator()(const std::pair<int, int> &p) const {
+    std::size_t h1 = std::hash<int>{}(p.first);
+    std::size_t h2 = std::hash<int>{}(p.second);
+    return h1 ^ (h2 + 0x9e3779b9 + (h1 << 6) + (h1 >> 2));
+  }
 };
 
 class TilemapChunk {
 public:
-	static const int Size = 16;
-	std::vector<int> grid;
-	TilemapChunk() {
-		grid.resize(Size * Size, -1);
+  static constexpr int Size = 16;
 
-	}
-	void SetTile(glm::ivec2 tile, int atlasIndex) {
-		if (tile.x >= 0 && tile.x < Size && tile.y >= 0 && tile.y < Size) {
-			grid[tile.x + Size * tile.y] = atlasIndex;
-		}
-	}
+  std::vector<int> grid;
+  std::vector<SpriteVertex> vertices;
+  std::vector<uint32_t> indices;
+  bool dirty = true;
 
-private:
+  TilemapChunk() : grid(Size * Size, -1) {}
 
+  void SetTile(glm::ivec2 tile, int atlasIndex) {
+    if (tile.x < 0 || tile.x >= Size || tile.y < 0 || tile.y >= Size)
+      return;
+
+    int &current = grid[tile.x + Size * tile.y];
+    if (current == atlasIndex)
+      return;
+
+    current = atlasIndex;
+    dirty = true;
+  }
+
+  void Rebuild(const TextureAtlas &atlas, float tileSize,
+               const glm::vec2 &chunkOrigin) {
+    vertices.clear();
+    indices.clear();
+    dirty = false;
+
+    uint32_t tileCount = 0;
+    for (int i = 0; i < Size * Size; ++i)
+      if (grid[i] != -1)
+        ++tileCount;
+    if (tileCount == 0)
+      return;
+
+    vertices.reserve(tileCount * 4);
+    indices.reserve(tileCount * 6);
+
+    const glm::vec4 white(1.0f);
+    const glm::vec2 xAxis(tileSize, 0.0f);
+    const glm::vec2 yAxis(0.0f, tileSize);
+
+    for (int ly = 0; ly < Size; ++ly) {
+      for (int lx = 0; lx < Size; ++lx) {
+        int tileIndex = grid[lx + Size * ly];
+        if (tileIndex == -1)
+          continue;
+
+        glm::vec4 uvs = atlas.getTexCoords(tileIndex, 0.0f);
+        glm::vec2 origin =
+            chunkOrigin + glm::vec2(lx * tileSize, ly * tileSize);
+        uint32_t base = static_cast<uint32_t>(vertices.size());
+
+        vertices.push_back({origin, white, {uvs.x, uvs.y}, 0.0f});
+        vertices.push_back({origin + xAxis, white, {uvs.z, uvs.y}, 0.0f});
+        vertices.push_back({origin + yAxis, white, {uvs.x, uvs.w}, 0.0f});
+        vertices.push_back(
+            {origin + xAxis + yAxis, white, {uvs.z, uvs.w}, 0.0f});
+
+        indices.push_back(base + 0);
+        indices.push_back(base + 1);
+        indices.push_back(base + 2);
+        indices.push_back(base + 1);
+        indices.push_back(base + 3);
+        indices.push_back(base + 2);
+      }
+    }
+  }
 };
 
-
-class Tilemap : Transformable{
+class Tilemap : public Transformable {
 public:
-	Tilemap(const Ref<Texture>& tileset, const TextureAtlas& atlas, float tileSize) : m_Tileset(tileset), m_Atlas(atlas), m_TileSize(tileSize){
-		m_ChunkSize = m_TileSize * TilemapChunk::Size;
-	}
+  Tilemap(const Ref<Texture> &tileset, const TextureAtlas &atlas,
+          float tileSize)
+      : m_Tileset(tileset), m_Atlas(atlas), m_TileSize(tileSize) {
+    m_ChunkSize = m_TileSize * TilemapChunk::Size;
+  }
 
-	void SetTile(glm::ivec2 tilepos, int atlasIndex) {
-		int cx = static_cast<int>(std::floor(static_cast<float>(tilepos.x) / 16.0f));
-		int cy = static_cast<int>(std::floor(static_cast<float>(tilepos.y) / 16.0f));
+  void SetTile(glm::ivec2 tilepos, int atlasIndex) {
+    int cx = static_cast<int>(
+        std::floor(static_cast<float>(tilepos.x) / TilemapChunk::Size));
+    int cy = static_cast<int>(
+        std::floor(static_cast<float>(tilepos.y) / TilemapChunk::Size));
+    int lx = tilepos.x - cx * TilemapChunk::Size;
+    int ly = tilepos.y - cy * TilemapChunk::Size;
 
-		int lx = tilepos.x - (cx * 16);
-		int ly = tilepos.y - (cy * 16);
+    m_Chunks[{cx, cy}].SetTile({lx, ly}, atlasIndex);
+  }
 
-		auto& chunk = m_Chunks[{cx, cy}];
-		chunk.SetTile({ lx, ly }, atlasIndex);
-	}
+  void Draw(RenderQueue &queue, View &view, const Ref<Shader> &shader,
+            const UniformPacket *packet, const VertexLayout &layout) {
+    if (!m_Tileset)
+      return;
 
-	void Draw(SpriteRenderer& renderer) {
-		const AABB& viewFrustum = renderer.view.getFrustumBounds();
-		const auto& model = getTransformMatrix();
+    const AABB frustum = view.getFrustumBounds();
+    const glm::mat4 model = getTransformMatrix();
 
-		for (const auto& [key, chunk] : m_Chunks) {
-			glm::ivec2 chunkCoords = { key.first, key.second };
-			glm::vec2 chunkPos = (float)m_ChunkSize * (glm::vec2)chunkCoords;
-			DrawChunk(chunk, renderer, chunkPos, model, viewFrustum);
+    for (auto &[key, chunk] : m_Chunks) {
+      glm::vec2 chunkPos(static_cast<float>(key.first) * m_ChunkSize,
+                         static_cast<float>(key.second) * m_ChunkSize);
 
-		}
-	}
+      AABB worldBounds = TransformBounds(chunkPos, model);
+      if (worldBounds.max.x < frustum.min.x ||
+          worldBounds.min.x > frustum.max.x ||
+          worldBounds.max.y < frustum.min.y ||
+          worldBounds.min.y > frustum.max.y)
+        continue;
 
-	void DrawChunk(const TilemapChunk& chunk, SpriteRenderer& renderer, glm::vec2 chunkPos, const glm::mat4& model, const AABB& viewFrustum) {
+      if (chunk.dirty)
+        chunk.Rebuild(m_Atlas, m_TileSize, chunkPos);
 
-		if (chunkPos.x + m_ChunkSize < viewFrustum.min.x || chunkPos.x > viewFrustum.max.x ||
-			chunkPos.y + m_ChunkSize < viewFrustum.min.y || chunkPos.y > viewFrustum.max.y) {
-			return;
-		}
-		uint32_t indices[6] = {0, 1, 2, 2, 3, 0};
-		glm::vec2 xAxis = glm::vec2(model * glm::vec4(m_TileSize, 0.0f, 0.0f, 0.0f));
-		glm::vec2 yAxis = glm::vec2(model * glm::vec4(0.0f, m_TileSize, 0.0f, 0.0f));
+      if (chunk.vertices.empty())
+        continue;
 
-		glm::vec2 chunkOrigin = glm::vec2(model * glm::vec4(chunkPos.x, chunkPos.y, 0.0f, 1.0f));
+      RenderCommand cmd;
+      cmd.transparent = false;
+      cmd.texture = m_Tileset;
+      cmd.texSlotOffset = offsetof(SpriteVertex, texIndex);
+      cmd.layout = layout;
+      cmd.shader = shader;
+      cmd.packet = packet;
+      cmd.vertexData = chunk.vertices.data();
+      cmd.vertexCount = static_cast<uint32_t>(chunk.vertices.size());
+      cmd.vertexSize = layout.size;
+      cmd.indexData = chunk.indices.data();
+      cmd.indexCount = static_cast<uint32_t>(chunk.indices.size());
+      cmd.modelMatrix = model;
+      cmd.worldBounds = worldBounds;
+      cmd.zIndex = zIndex;
 
-		for (int ly = 0; ly < TilemapChunk::Size; ++ly) {
-			for (int lx = 0; lx < TilemapChunk::Size; ++lx) {
-				int tileIndex = chunk.grid[ly * TilemapChunk::Size + lx];
-				if (tileIndex == -1) continue;
+      queue.PushCommand(cmd);
+    }
+  }
 
-				glm::vec4 uvs = m_Atlas.getTexCoords(tileIndex, 0.0f);
-
-				float px = chunkPos.x + (lx * m_TileSize);
-				float py = chunkPos.y + (ly * m_TileSize);
-				glm::vec4 white = glm::vec4(1.0f, 0.0f, 0.0f, 1.0f);
-
-				glm::vec2 tileOrigin = chunkOrigin + (static_cast<float>(lx) * xAxis) + (static_cast<float>(ly) * yAxis);
-				glm::vec2 positions[4] = {
-					tileOrigin,
-					tileOrigin + xAxis,
-					tileOrigin + xAxis + yAxis,
-					tileOrigin + yAxis
-				};
-				//uint32_t slot = renderer.getTextureSlot(m_Tileset);
-
-				SpriteVertex vertices[4] = {
-					{ positions[0], white, { uvs.x, uvs.y }, slot },
-					{ positions[1], white, { uvs.z, uvs.y }, slot },
-					{ positions[2], white, { uvs.z, uvs.w }, slot },
-					{ positions[3], white, { uvs.x, uvs.w }, slot }
-				};
-
-				RenderCommand cmd;
-				cmd.
-
-				//renderer.renderer.PushGeometry(vertices, 4, indices, 6);
-			}
-		}
-	}
+  float zIndex{};
 
 private:
-	const TextureAtlas& m_Atlas;
-	Ref<Texture> m_Tileset;
-	float m_TileSize{ }, m_ChunkSize{};
-	std::unordered_map<std::pair<int,int>, TilemapChunk, PairHash> m_Chunks;
-};*/
+  AABB TransformBounds(const glm::vec2 &chunkPos,
+                       const glm::mat4 &model) const {
+    glm::vec2 localMax = chunkPos + glm::vec2(m_ChunkSize);
+    glm::vec2 corners[4] = {
+        chunkPos, localMax, {chunkPos.x, localMax.y}, {localMax.x, chunkPos.y}};
+
+    AABB bounds;
+    bool first = true;
+    for (const glm::vec2 &corner : corners) {
+      glm::vec2 p = glm::vec2(model * glm::vec4(corner, 0.0f, 1.0f));
+      if (first) {
+        bounds.min = bounds.max = p;
+        first = false;
+      } else {
+        bounds.min = glm::min(bounds.min, p);
+        bounds.max = glm::max(bounds.max, p);
+      }
+    }
+    return bounds;
+  }
+
+  Ref<Texture> m_Tileset;
+  const TextureAtlas &m_Atlas;
+  float m_TileSize{};
+  float m_ChunkSize{};
+  std::unordered_map<std::pair<int, int>, TilemapChunk, PairHash> m_Chunks;
+};

@@ -1,11 +1,13 @@
 #pragma once
 
-#include "../Debug/Instrumentor.h"
-#include "../Debug/Timer.h"
-#include "../Renderer/RenderQueue.h"
-#include "../Renderer/ShapeRenderer.h"
-#include "../Renderer/SpriteRenderer.h"
+#include "Debug/Instrumentor.h"
+#include "Debug/Timer.h"
+#include "Drawable/Tilemap.h"
 #include "Input.h"
+#include "Renderer/RenderQueue.h"
+#include "Renderer/Shader.h"
+#include "Renderer/ShapeRenderer.h"
+#include "Renderer/SpriteRenderer.h"
 #include "ResourceManager.h"
 #include "State.h"
 #include "Window.h"
@@ -125,5 +127,9 @@ public:
   }
   void Draw(AnimatedSprite &sprite) {
     spriteRenderer.Draw(sprite, spriteRenderer.spriteShader, &packet);
+  }
+  void Draw(Tilemap &tilemap) {
+    tilemap.Draw(renderQueue, mainView, spriteRenderer.spriteShader, &packet,
+                 spriteRenderer.spriteLayout);
   }
 };

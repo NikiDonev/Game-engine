@@ -1,6 +1,8 @@
 #include "Tests.h"
 #include "Core/EngineContext.h"
+#include "Debug/Logging.h"
 #include "Drawable/AnimatedSprite.h"
+#include "Drawable/Tilemap.h"
 
 namespace {
 std::vector<Rect> rects(2025);
@@ -88,8 +90,28 @@ void AnimationUpdate(EngineContext &engine) {
                                      &engine.packet);
 }
 
+#include <optional>
+namespace {
+std::optional<Tilemap> tilemap;
+TextureAtlas tilemapAtlas;
+} // namespace
+
+void TilemapInit(EngineContext &engine) {
+  Ref<Texture> tileset =
+      engine.resourceManager.Load<Texture>(RESOURCES_PATH "knight.png");
+  tilemapAtlas.SetDimentions(tileset, 8, 8);
+  tilemap.emplace(tileset, tilemapAtlas, 20.0f);
+
+  for (int y = 0; y < 100; ++y)
+    for (int x = 0; x < 100; ++x)
+      tilemap->SetTile({x, y}, (x + y) % 64);
+}
+
+void TilemapUpdate(EngineContext &engine) { engine.Draw(*tilemap); }
+
 void RegisterTests() {
   tests.push_back({"2025 Rects", RectTestInit, RectTestUpdate});
   tests.push_back({"Texture test", TestInit, TestUpdate});
   tests.push_back({"Animation test", AnimationInit, AnimationUpdate});
+  tests.push_back({"Tilemap test", TilemapInit, TilemapUpdate});
 }

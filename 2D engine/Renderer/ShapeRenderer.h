@@ -1,7 +1,8 @@
 #pragma once
 #include "Core/ResourceManager.h"
-#include "RenderQueue.h"
 #include "Drawable/Shape.h"
+#include "RenderQueue.h"
+#include "Shader.h"
 
 class ShapeRenderer {
 public:

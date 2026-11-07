@@ -2,6 +2,7 @@
 #include <GLFW/glfw3.h>
 #include <algorithm>
 
+#include "Debug/Logging.h"
 #include "Sprite.h"
 #include "TextureAtlas.h"
 
