@@ -1,5 +1,5 @@
 #include "Core/EngineContext.h"
-#include "Debug/Tests.h"
+#include "Tests/Tests.h"
 
 float prevFactor = 1.0f;
 void zoomView(EngineContext &engine) {
@@ -21,8 +21,8 @@ void zoomView(EngineContext &engine) {
     engine.mainView.zoom(0.9f);
   prevFactor = factor;
 }
+void RunTests() {
 
-int main() {
   PROFILE_SESSION("Startup.json");
   EngineContext engine;
   engine.Initialize(800, 600, "2D game engine");
@@ -56,5 +56,10 @@ int main() {
   }
   if (tests[active].Shutdown)
     tests[active].Shutdown();
+
   Instrumentor::EndSession();
+}
+
+int main() {
+  RunTests();
 }

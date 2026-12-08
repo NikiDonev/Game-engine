@@ -1,8 +1,9 @@
 #include "Tests.h"
 #include "Core/EngineContext.h"
 #include "Debug/Logging.h"
-#include "Drawable/AnimatedSprite.h"
 #include "Drawable/Tilemap.h"
+#include "otherTest.h"
+#include "vectorFields.h"
 
 namespace {
 std::vector<Rect> rects(2025);
@@ -63,33 +64,6 @@ void TestUpdate(EngineContext &engine) {
   }
 }
 
-namespace {
-
-Sprite sprite;
-AnimatedSprite test;
-Ref<Texture> texture;
-} // namespace
-
-void AnimationInit(EngineContext &engine) {
-  texture = engine.resourceManager.Load<Texture>(RESOURCES_PATH "knight.png");
-
-  test.atlas.SetDimentions(texture, 8, 8);
-  test.setTexture(texture);
-  test.setSize({100.0f, 100.0f});
-  test.animations.push_back({10.0f, 4});
-  // test.Play(0);
-  test.animations[0].setFPS(10.0f);
-  LOG_INFO("%f %f %f %f", test.getTexCoords().x, test.getTexCoords().y,
-           test.getTexCoords().z, test.getTexCoords().w);
-}
-
-void AnimationUpdate(EngineContext &engine) {
-  test.Play(0);
-  engine.Draw(sprite);
-  engine.spriteRenderer.DrawAnimated(test, engine.spriteRenderer.spriteShader,
-                                     &engine.packet);
-}
-
 #include <optional>
 namespace {
 std::optional<Tilemap> tilemap;
@@ -114,4 +88,5 @@ void RegisterTests() {
   tests.push_back({"Texture test", TestInit, TestUpdate});
   tests.push_back({"Animation test", AnimationInit, AnimationUpdate});
   tests.push_back({"Tilemap test", TilemapInit, TilemapUpdate});
+  tests.push_back({"Vector field test", FieldInit, FieldUpdate});
 }
