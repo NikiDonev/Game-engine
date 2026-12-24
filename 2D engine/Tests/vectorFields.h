@@ -66,16 +66,14 @@ inline void FieldInit(EngineContext& engine) {
 
     glGenBuffers(1, &iVBO);
     glBindBuffer(GL_ARRAY_BUFFER, iVBO);
-    glBufferData(GL_ARRAY_BUFFER, 5 * sizeof(float) * instanceCount, pt.data(),
+    glBufferData(GL_ARRAY_BUFFER, instanceCount * sizeof(Vertex), pt.data(),
                  GL_DYNAMIC_DRAW);
-
-    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float),
-                          (void*)0);
+    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex),
+                          (void*)offsetof(Vertex, offset));
     glEnableVertexAttribArray(1);
     glVertexAttribDivisor(1, 1);
-
-    glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float),
-                          (void*)(2 * sizeof(float)));
+    glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex),
+                          (void*)offsetof(Vertex, color));
     glEnableVertexAttribArray(2);
     glVertexAttribDivisor(2, 1);
 
@@ -95,39 +93,29 @@ inline void FieldUpdate(EngineContext& engine) {
                                                 bounds.max.x + xOffset);
     std::uniform_real_distribution<float> yDist(bounds.min.y - yOffset,
                                                 bounds.max.y + yOffset);
-    // for (auto& particle : particles) {
-    //     particle.vel = glm::vec2{particle.pos.y, -particle.pos.x};
-    //
-    //     particle.vel += engine.deltaTime * particle.acc;
-    //     particle.pos += engine.deltaTime * particle.vel;
-    //     particle.rect.setPosition(particle.pos);
-    //     if (engine.time - particle.startTime > 0.8f ||
-    //         particle.pos.x > bounds.max.x || particle.pos.x < bounds.min.x ||
-    //         particle.pos.y > bounds.max.y || particle.pos.y < bounds.min.y) {
-    //         particle.pos = {xDist(mt), yDist(mt)};
-    //         particle.startTime = engine.time;
-    //     }
-    //     // engine.Draw(particle.rect);
-    // }
 
     for (int i = 0; i < instanceCount; ++i) {
         glm::vec2 pos = pt[i].offset;
-        glm::vec2 vel = {pos.x, -pos.y};
+        glm::vec2 vel = pos;
+        vel.x = -pos.y * sin(1.0f * length(pos));
+        vel.y = pos.x * sin(0.5f * length(pos));
         pos += engine.deltaTime * vel;
         float duration = engine.time - startTimes[i], maxDuration = 0.4f;
+
         if (duration > maxDuration || pos.x > bounds.max.x ||
             pos.x < bounds.min.x || pos.y > bounds.max.y ||
             pos.y < bounds.min.y) {
             pos = {xDist(mt), yDist(mt)};
             startTimes[i] = engine.time;
+            pt[i].color = glm::vec3(0.0f, 0.0f, 0.0f);
         }
         pt[i].offset = pos;
         float col = duration / maxDuration;
-        pt[i].color = glm::vec3(glm::normalize(vel), col);
+        pt[i].color = glm::vec3(vel, 1.0f);
     }
     glBindBuffer(GL_ARRAY_BUFFER, iVBO);
-    glBufferData(GL_ARRAY_BUFFER, 5 * sizeof(float) * instanceCount, pt.data(),
-                 GL_DYNAMIC_DRAW);
+    glBufferSubData(GL_ARRAY_BUFFER, 0,
+                    instanceCount * (GLsizeiptr)sizeof(Vertex), pt.data());
 
     glm::mat4 model = glm::mat4(1.0f);
     pShader->use();

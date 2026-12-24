@@ -23,7 +23,7 @@ public:
     return {left / width, bottom / height, right / width, top / height};
   }
   glm::vec4 getTexCoords(int atlasIndex, float correction = 0.05f) const {
-    int x = atlasIndex % xCount, y = atlasIndex / yCount;
+    int x = atlasIndex % xCount, y = atlasIndex / xCount;
     return getTexCoords({x, y}, correction);
   }
   float width{}, height{};
