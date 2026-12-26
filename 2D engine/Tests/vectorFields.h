@@ -25,6 +25,7 @@ std::random_device rd;
 std::mt19937 mt(rd());
 
 Ref<Shader> pShader;
+float shaderLastReload = 0.0f;
 
 float vertices[] = {1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f};
 uint32_t indices[] = {0, 1, 2, 2, 1, 3};
@@ -86,6 +87,12 @@ inline void FieldInit(EngineContext& engine) {
 }
 
 inline void FieldUpdate(EngineContext& engine) {
+    // if (engine.time - shaderLastReload > 10.0f) {
+    pShader = engine.resourceManager.Reload<Shader>(SHADERS "particles.vert",
+                                                    SHADERS "particles.frag");
+    // shaderLastReload = engine.time;
+    // }
+
     AABB bounds = engine.mainView.getFrustumBounds();
     float xOffset = (bounds.max.x - bounds.min.x) / 10.0f;
     float yOffset = (bounds.max.y - bounds.min.y) / 10.0f;

@@ -34,12 +34,12 @@ vec3 colorDist(float t){
 
 void main(){
     float dist = length(pos);
-    FragColor = vec4(colorRamp(sin(dist)), 1.0);
     vec3 hsv = vec3(dist, 1.0, 1.0);
     vec3 rgb = hsv2rgb(hsv);
     vec3 color = hsv2rgb(vec3(sin(dist / 400.0), 1.0, 1.0));
     FragColor = vec4(color, 1.0);
-    return;
+    // return;
     float angle = atan(pos.y, pos.x);
-    FragColor = vec4(colorDist(angle), 1.0);
+    // FragColor = vec4(colorDist(angle), 1.0);
+    // FragColor = vec4(0.0, 0.0, 1.0, 1.0);
 }
