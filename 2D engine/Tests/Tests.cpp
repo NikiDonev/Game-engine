@@ -58,8 +58,6 @@ void TestInit(EngineContext& engine) {
     }
 }
 void TestUpdate(EngineContext& engine) {
-    textures[0] = engine.resourceManager.Reload<Texture>(RESOURCES_PATH
-                                                         "copperGrate.png");
     for (Sprite& sprite : sprites) {
         sprite.rotate(0.1f);
         sprite.setScale(glm::vec2(abs(sin(engine.time))));

@@ -79,7 +79,7 @@ if(ENABLE_AVX2
     endif()
 endif()
 
-target_include_directories("${CMAKE_PROJECT_NAME}" SYSTEM PUBLIC 
+target_include_directories("${CMAKE_PROJECT_NAME}" PUBLIC 
     "${CMAKE_CURRENT_SOURCE_DIR}/include"
     "${CMAKE_CURRENT_SOURCE_DIR}/2D engine"
 )

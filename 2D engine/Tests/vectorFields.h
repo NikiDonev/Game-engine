@@ -88,8 +88,9 @@ inline void FieldInit(EngineContext& engine) {
 
 inline void FieldUpdate(EngineContext& engine) {
     // if (engine.time - shaderLastReload > 10.0f) {
-    pShader = engine.resourceManager.Reload<Shader>(SHADERS "particles.vert",
-                                                    SHADERS "particles.frag");
+    // pShader = engine.resourceManager.Reload<Shader>(SHADERS "particles.vert",
+    //                                                 SHADERS
+    //                                                 "particles.frag");
     // shaderLastReload = engine.time;
     // }
 

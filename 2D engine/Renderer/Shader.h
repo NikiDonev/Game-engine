@@ -13,6 +13,8 @@
 #include <variant>
 #include <vector>
 
+#include "Reloadable.h"
+
 template <typename T>
 using Ref = std::shared_ptr<T>;
 
@@ -53,7 +55,7 @@ enum class ShaderType {
     Compute
 };
 
-class Shader {
+class Shader : public Reloadable {
    public:
     Shader() = default;
     Shader(const std::string& vertexPath, const std::string& fragmentPath);
@@ -66,7 +68,10 @@ class Shader {
 
     uint32_t ShaderPipeline(const std::string& shaderPath, ShaderType type);
 
-    void LinkProgram(const std::vector<uint32_t>& compiledIDs);
+    void LinkProgram(uint32_t programID,
+                     const std::vector<uint32_t>& compiledIDs);
+    uint32_t BuildProgram(
+        const std::vector<std::pair<std::string, ShaderType>>& stages);
 
     Shader(const Shader&) = delete;
     Shader& operator=(const Shader&) = delete;
@@ -86,6 +91,8 @@ class Shader {
         for (uint32_t i = 0; i < count; ++i) slots[i] = (int)i;
         glUniform1iv(loc, count, slots);
     }
+    std::vector<std::string> GetPath() const override { return m_Paths; }
+    bool Reload() override;
 
     ~Shader() {
         if (m_ID != 0) glDeleteProgram(m_ID);
@@ -140,4 +147,5 @@ class Shader {
 
     std::unordered_map<std::string, int> m_UniformCache;
     uint32_t m_ID{};
+    std::vector<std::string> m_Paths;
 };
